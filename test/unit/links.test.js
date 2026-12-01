@@ -75,6 +75,23 @@ describe('LinkParser', () => {
     assert.deepStrictEqual(parser.getAltPrUrl(), []);
   });
 
+  it('should not treat prose "fix:" followed by an auto-linked ref as a trailer', () => {
+    // Regression test for https://github.com/nodejs/node-core-utils/issues/592
+    // The word "fix:" appears mid-sentence (not as a metadata trailer) and is
+    // immediately followed by an auto-linked reference. It must NOT be parsed
+    // as a `Fixes:` trailer.
+    const parser = new LinkParser(
+      'nodejs',
+      'node',
+      '<p>add missing semicolon to fix: ' +
+        '<a href="https://github.com/nodejs/node/pull/40613">#40613</a></p>' +
+        '<p>Signed-off-by: Foo User &lt;foo@example.com&gt;</p>'
+    );
+
+    assert.deepStrictEqual(parser.getFixes(), []);
+    assert.deepStrictEqual(parser.getRefs(), []);
+  });
+
   it('should ignore malformed array entries', () => {
     const parser = new LinkParser('nodejs', 'node', '');
 
