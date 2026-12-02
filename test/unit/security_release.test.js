@@ -910,7 +910,7 @@ describe('security_blog: pre-release severity wording', () => {
 
     assert.strictEqual(
       blog.getPreReleaseVulnerabilities(content),
-      'The highest severity issue fixed in this release is MEDIUM.'
+      'The highest severity issue fixed in these releases is MEDIUM.'
     );
     assert.strictEqual(
       blog.getVulnerabilities(content),
@@ -974,9 +974,13 @@ describe('security_blog: pre-release severity wording', () => {
 
     assert.match(
       preRelease,
-      /The highest severity issue fixed in this release is HIGH\./
+      /The highest severity issue fixed in these releases is HIGH\./
     );
-    assert.doesNotMatch(preRelease, /%VULNERABILITIES%/);
+    assert.match(
+      preRelease,
+      /new versions of the\n24\.x and 22\.x release lines on or shortly after Tuesday, June 2, 2026\nto address/
+    );
+    assert.doesNotMatch(preRelease, /%VULNERABILITIES%|%RELEASE_LINES%/);
   });
 
   it('exits when a report is missing a severity rating', () => {
@@ -1049,6 +1053,7 @@ describe('security_blog: post-release severity wording', () => {
       ]
     });
 
+    assert.match(output, /Thanks to reporter for reporting this vulnerability\nand to nodejs for fixing it\./);
     assert.ok(output.indexOf('## high-report') < output.indexOf('## medium-report'));
     assert.ok(output.indexOf('## medium-report') < output.indexOf('## low-report'));
   });
@@ -1073,8 +1078,8 @@ describe('security_blog: post-release severity wording', () => {
       }
     });
 
-    assert.match(output, /- undici \(6\.22\.0, 7\.16\.0\) on 22\.x, 24\.x, 26\.x/);
-    assert.match(output, /- llhttp \(9\.3\.0\) on 24\.x, 22\.x/);
+    assert.match(output, /- undici \(6\.22\.0, 7\.16\.0\) on 22\.x, 24\.x, and 26\.x/);
+    assert.match(output, /- llhttp \(9\.3\.0\) on 24\.x and 22\.x/);
     assert.doesNotMatch(output, /\[object Object\]/);
   });
 
@@ -1089,7 +1094,7 @@ describe('security_blog: post-release severity wording', () => {
       }
     ]);
 
-    assert.match(output, /- update undici to 6\.22\.0 on 22\.x, 24\.x/);
+    assert.match(output, /- update undici to 6\.22\.0 on 22\.x and 24\.x/);
   });
 });
 
@@ -1105,7 +1110,7 @@ describe('security_blog: getDependencyUpdatesTemplate', () => {
       }
     });
 
-    assert.match(template, /- undici on 24\.x, 22\.x/);
+    assert.match(template, /- undici on 24\.x and 22\.x/);
   });
 
   it('keeps rendering versions from the legacy schema', () => {
@@ -1117,7 +1122,7 @@ describe('security_blog: getDependencyUpdatesTemplate', () => {
       }
     });
 
-    assert.match(template, /- undici \(8\.5\.0\) on 22\.x, 24\.x/);
+    assert.match(template, /- undici \(8\.5\.0\) on 22\.x and 24\.x/);
   });
 
   it('does not repeat a version listed once per release line', () => {
@@ -1137,7 +1142,7 @@ describe('security_blog: getDependencyUpdatesTemplate', () => {
       }
     });
 
-    assert.match(template, /- llhttp \(9\.4\.3\) on 26\.x, 24\.x/);
+    assert.match(template, /- llhttp \(9\.4\.3\) on 26\.x and 24\.x/);
   });
 
   it('renders a dependency holding a list of updates', () => {
