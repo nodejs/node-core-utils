@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.9.1](https://github.com/nodejs/node-core-utils/compare/v7.9.0...v7.9.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **git-node:** grammar in security release annoucements ([#1268](https://github.com/nodejs/node-core-utils/issues/1268)) ([b4d0766](https://github.com/nodejs/node-core-utils/commit/b4d07665845d487be60a9ead6092bda80a2f1af9))
+
 ## [7.9.0](https://github.com/nodejs/node-core-utils/compare/v7.8.0...v7.9.0) (2026-11-26)
 
 
