@@ -7,7 +7,7 @@ layout: blog-post
 author: The Node.js Project
 ---
 
-# Summary
+## Summary
 
 The Node.js project will release new versions of the
 %RELEASE_LINES% on or shortly after %RELEASE_DATE%
