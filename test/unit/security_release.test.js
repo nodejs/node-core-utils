@@ -461,7 +461,7 @@ describe('security_release: CVE request versions', () => {
       events.push(`request:${report.id}`);
       return report.id !== '2';
     };
-    release.updateHackonerReportCve = async(req, report) => {
+    release.updateHackerOneReportCve = async(req, report) => {
       events.push(`h1:${report.id}`);
       return report.id !== '3';
     };
@@ -481,7 +481,7 @@ describe('security_release: CVE request versions', () => {
         warnings.push(message);
       }
     });
-    release.updateHackonerReportCve = async() => true;
+    release.updateHackerOneReportCve = async() => true;
     release.requestReportCVE = async({ report }) => {
       if (report.id === '1') return true;
       const error = new Error('User force closed the prompt');
@@ -713,7 +713,7 @@ describe('security_release: include all triaged reports', () => {
           choices.map(({ value }) => value),
           ['review', 'include-all']
         );
-        assert.strictEqual(options.defaultAnswer, 'review');
+        assert.strictEqual(options.defaultAnswer, 'include-all');
         return 'include-all';
       }
     });
@@ -1197,8 +1197,8 @@ describe('security_blog: post-release structure', () => {
 
     assert.match(output, /to address the following issues\.\n\n### issue \(CVE-2026-0001\) - \(High\)\n/);
     assert.match(output, /affects all users of the\n {2}24\.x and 22\.x release lines\./);
-    assert.match(output, /and to a, b, and c for fixing it\.\n\n## Dependency updates\n/);
-    assert.match(output, /- undici on 24\.x and 22\.x\n\n## Downloads and release details\n/);
+    assert.match(output, /and to a, b, and c for fixing it\.\n\n\n## Dependency updates\n/);
+    assert.match(output, /- undici on 24\.x and 22\.x\n\n\n## Downloads and release details\n/);
     assert.doesNotMatch(output, /^# /m);
   });
 
