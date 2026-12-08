@@ -1241,8 +1241,8 @@ describe('security_blog: post-release structure', () => {
 
     assert.match(output, /to address the following issues\.\n\n### issue \(CVE-2026-0001\) - \(High\)\n/);
     assert.match(output, /affects all users of the\n {2}24\.x and 22\.x release lines\./);
-    assert.match(output, /and to a, b, and c for fixing it\.\n\n## Dependency updates\n/);
-    assert.match(output, /- undici on 24\.x and 22\.x\n\n## Downloads and release details\n/);
+    assert.match(output, /and to a, b, and c for fixing it\.\n\n\n## Dependency updates\n/);
+    assert.match(output, /- undici on 24\.x and 22\.x\n\n\n## Downloads and release details\n/);
     assert.doesNotMatch(output, /^# /m);
   });
 
