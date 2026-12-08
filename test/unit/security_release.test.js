@@ -1054,8 +1054,8 @@ describe('security_blog: post-release severity wording', () => {
     });
 
     assert.match(output, /Thanks to reporter for reporting this vulnerability\nand to nodejs for fixing it\./);
-    assert.ok(output.indexOf('## high-report') < output.indexOf('## medium-report'));
-    assert.ok(output.indexOf('## medium-report') < output.indexOf('## low-report'));
+    assert.ok(output.indexOf('### high-report') < output.indexOf('### medium-report'));
+    assert.ok(output.indexOf('### medium-report') < output.indexOf('### low-report'));
   });
 
   it('formats dependency update object versions', () => {
@@ -1078,7 +1078,7 @@ describe('security_blog: post-release severity wording', () => {
       }
     });
 
-    assert.match(output, /- undici \(6\.22\.0, 7\.16\.0\) on 22\.x, 24\.x, and 26\.x/);
+    assert.match(output, /- undici \(6\.22\.0, 7\.16\.0\) on 26\.x, 24\.x, and 22\.x/);
     assert.match(output, /- llhttp \(9\.3\.0\) on 24\.x and 22\.x/);
     assert.doesNotMatch(output, /\[object Object\]/);
   });
@@ -1094,7 +1094,7 @@ describe('security_blog: post-release severity wording', () => {
       }
     ]);
 
-    assert.match(output, /- update undici to 6\.22\.0 on 22\.x and 24\.x/);
+    assert.match(output, /- update undici to 6\.22\.0 on 24\.x and 22\.x/);
   });
 });
 
@@ -1122,7 +1122,7 @@ describe('security_blog: getDependencyUpdatesTemplate', () => {
       }
     });
 
-    assert.match(template, /- undici \(8\.5\.0\) on 22\.x and 24\.x/);
+    assert.match(template, /- undici \(8\.5\.0\) on 24\.x and 22\.x/);
   });
 
   it('does not repeat a version listed once per release line', () => {
@@ -1169,6 +1169,61 @@ describe('security_blog: getDependencyUpdatesTemplate', () => {
     const blog = new SecurityBlog();
     assert.strictEqual(blog.getDependencyUpdatesTemplate({}), '');
     assert.strictEqual(blog.getDependencyUpdatesTemplate(undefined), '');
+  });
+});
+
+describe('security_blog: post-release structure', () => {
+  it('lists the issues right after the intro, then dependency updates', async() => {
+    const blog = new SecurityBlog();
+    blog.getDownloadsTemplate = async() => '- [Node.js v24.0.1](/blog/release/v24.0.1/)\n';
+    const output = await blog.buildPostRelease(blog.getSecurityPostReleaseTemplate(), {
+      annoucementDate: '2026-06-02T00:00:00.000Z',
+      releaseDate: 'Tuesday, June 2, 2026',
+      affectedVersions: '24.x, 22.x',
+      slug: 'june-2026-security-releases',
+      author: 'The Node.js Project',
+      dependencyUpdates: { undici: { affectedVersions: ['22.x', '24.x'] } }
+    }, {
+      reports: [{
+        title: 'issue',
+        cveIds: ['CVE-2026-0001'],
+        severity: { rating: 'High' },
+        summary: 'summary',
+        affectedVersions: ['22.x', '24.x'],
+        patchAuthors: ['a', 'b', 'c'],
+        reporter: 'reporter'
+      }]
+    });
+
+    assert.match(output, /to address the following issues\.\n\n### issue \(CVE-2026-0001\) - \(High\)\n/);
+    assert.match(output, /affects all users of the\n {2}24\.x and 22\.x release lines\./);
+    assert.match(output, /and to a, b, and c for fixing it\.\n\n## Dependency updates\n/);
+    assert.match(output, /- undici on 24\.x and 22\.x\n\n## Downloads and release details\n/);
+    assert.doesNotMatch(output, /^# /m);
+  });
+
+  it('keeps the pre-release body as-is without its front matter', () => {
+    const blog = new SecurityBlog();
+    const body = '# Summary\n\nEdited by hand.\n';
+    assert.strictEqual(
+      blog.getPreReleaseBody(`---\ntitle: x\nslug: y\n---\n\n${body}`), body);
+    assert.strictEqual(blog.getPreReleaseBody(body), body);
+  });
+
+  it('drops previously generated release details when run again', () => {
+    const blog = new SecurityBlog();
+    const body = '## Summary\n\nEdited by hand.\n';
+    const previous = '## Security releases available\n\nOld details.\n\n' +
+      '## Downloads and release details\n\n- old\n\n';
+    assert.strictEqual(
+      blog.getPreReleaseBody(`---\ntitle: x\n---\n\n${previous}${body}`),
+      body
+    );
+  });
+
+  it('does not use a level-1 heading in the pre-release template', () => {
+    const blog = new SecurityBlog();
+    assert.doesNotMatch(blog.getSecurityPreReleaseTemplate(), /^# /m);
   });
 });
 
