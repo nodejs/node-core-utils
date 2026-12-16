@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.9.1](https://github.com/nodejs/node-core-utils/compare/v7.9.0...v7.9.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **git-node:** curate post-release blog post generator ([#1271](https://github.com/nodejs/node-core-utils/issues/1271)) ([be2d93b](https://github.com/nodejs/node-core-utils/commit/be2d93b75e5321b2035c3c0b7c46f12924ea4b55))
+* **git-node:** grammar in security release annoucements ([#1268](https://github.com/nodejs/node-core-utils/issues/1268)) ([b4d0766](https://github.com/nodejs/node-core-utils/commit/b4d07665845d487be60a9ead6092bda80a2f1af9))
+* **git-node:** remove duplicate CVE check ([#1272](https://github.com/nodejs/node-core-utils/issues/1272)) ([ae94e17](https://github.com/nodejs/node-core-utils/commit/ae94e175e1d4bd65c1660986f1f834c2ee9b5dbb))
+* **ncu-config:** switch to `@inquirer/prompts` when available ([#1274](https://github.com/nodejs/node-core-utils/issues/1274)) ([4320791](https://github.com/nodejs/node-core-utils/commit/4320791bff906c2500cf33d7ff34ea9d3b914df3))
+* **v8:** fetch crates with remove_vendored_files from crates.io ([#1275](https://github.com/nodejs/node-core-utils/issues/1275)) ([2c8b5bc](https://github.com/nodejs/node-core-utils/commit/2c8b5bc46435f338af1da86ad01138b6dba23232))
+* **v8:** search the release line a fix was tagged on ([#1273](https://github.com/nodejs/node-core-utils/issues/1273)) ([2e7f4a0](https://github.com/nodejs/node-core-utils/commit/2e7f4a0ad4f060d3a8aea6a91b5d7213d584a958))
+
 ## [7.9.0](https://github.com/nodejs/node-core-utils/compare/v7.8.0...v7.9.0) (2026-11-26)
 
 
