@@ -3,6 +3,7 @@
 import * as readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 
+import { password } from '@inquirer/prompts';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 
@@ -82,20 +83,31 @@ function getConfigType(argv) {
 
 async function setHandler(argv) {
   const { configName, configType } = getConfigType(argv);
-  const config = getConfig(configType);
   if (!argv.value) {
-    const rl = readline.createInterface({ input, output });
-    argv.value = await rl.question('What value do you want to set? ');
-    rl.close();
+    if (argv.encrypt && input.isTTY) {
+      argv.value = await password({
+        message: 'What value do you want to set?',
+      });
+    } else {
+      const rl = readline.createInterface({
+        input,
+        ...(argv.encrypt ? {} : { output })
+      });
+      argv.value = await rl.question('What value do you want to set? ');
+      rl.close();
+    }
   } else if (argv.encrypt) {
     console.warn('Passing sensitive config value via the shell is discouraged');
   }
   if (argv.encrypt) {
     argv.value = await encryptValue(argv.value);
+    console.log(`Updating ${configName} configuration [${argv.key}] (encrypted)`);
+  } else {
+    const config = getConfig(configType, undefined, true);
+    console.log(
+      `Updating ${configName} configuration ` +
+      `[${argv.key}]: ${config[argv.key]} -> ${argv.value}`);
   }
-  console.log(
-    `Updating ${configName} configuration ` +
-    `[${argv.key}]: ${config[argv.key]} -> ${argv.value}`);
   updateConfig(configType, { [argv.key]: argv.value });
 }
 
