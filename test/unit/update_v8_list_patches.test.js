@@ -60,6 +60,10 @@ function createV8(dir) {
   versionCommit(dir, '1.2.0');
   v8.fixB = commit(dir, 'Fix B\n\nChange-Id: Ibbbb');
   versionCommit(dir, '1.3.0');
+  // Lands after the 1.3 branch point while main still says 1.3, so its
+  // first tag is on the 1.3 line but release-1.3 only has it as a merge.
+  v8.fixF = commit(dir, 'Fix F\n\nChange-Id: Iffff', { 'src/f.cc': 'F\n' });
+  versionCommit(dir, '1.3.2');
   // Changes the context of Fix C, which Node's older V8 lacks.
   commit(dir, 'Tweak C', { 'src/c.cc': C_BEFORE.replace('2', 'two') });
   v8.fixC = commit(dir, 'Fix C\n\nChange-Id: Icccc',
@@ -83,6 +87,8 @@ function createV8(dir) {
   git(dir, 'switch', '-q', '-c', 'release-1.3', '1.3.0');
   v8.mergeC = commit(dir,
     `[M13] Fix C\n\nChange-Id: Ic333\n(cherry picked from commit ${v8.fixC})`);
+  v8.mergeF = commit(dir,
+    `[M13] Fix F\n\nChange-Id: Iffff\n(cherry picked from commit ${v8.fixF})`);
   versionCommit(dir, '1.3.1');
   git(dir, 'update-ref', 'refs/remotes/origin/1.3-lkgr', 'HEAD');
   git(dir, 'update-ref', 'refs/remotes/origin/1.4-lkgr', '1.4.0');
@@ -107,6 +113,8 @@ function createNode(dir, v8) {
   // string bump outside deps/v8.
   node.pickC = commit(dir, cherryPick(v8.fixC, 'Fix C'),
     { 'deps/v8/src/c.cc': C_BEFORE.replace('OLD', 'NEW'), 'common.gypi': '1\n' });
+  node.pickF = commit(dir, cherryPick(v8.fixF, 'Fix F'),
+    { 'deps/v8/src/f.cc': 'F\n' });
   // Edited while picking.
   node.pickE = commit(dir, cherryPick(v8.fixE, 'Fix E'),
     { 'deps/v8/src/e.cc': 'E edited\n' });
@@ -164,6 +172,11 @@ describe('git node v8 list-patches', () => {
       `${n(node.pickC)}\tcherry-pick\t${v8.fixC.slice(0, 12)}\t1.4.0\t` +
         `1.3:${s(v8.mergeC)}@1.3.1\tmerged:${s(v8.mergeC)}\t` +
         `deps: V8: cherry-pick ${v8.fixC.slice(0, 12)}`,
+      // The line of released_in is searched too, because Fix F landed after
+      // that line branched.
+      `${n(node.pickF)}\tcherry-pick\t${v8.fixF.slice(0, 12)}\t1.3.2\t` +
+        `1.3:${s(v8.mergeF)}@1.3.1\tmerged:${s(v8.mergeF)}\t` +
+        `deps: V8: cherry-pick ${v8.fixF.slice(0, 12)}`,
       `${n(node.pickE)}\tcherry-pick\t${v8.fixE.slice(0, 12)}\t-\t-\tmissing\t` +
         `deps: V8: cherry-pick ${v8.fixE.slice(0, 12)}`,
       `${n(node.pickB)}\tcherry-pick\t${'f'.repeat(12)}\t1.3.0\t-\t` +
@@ -204,6 +217,7 @@ describe('git node v8 list-patches', () => {
       [n(node.patch), 'branch-merge', '-'],
       [n(node.patch), 'branch-merge', '-'],
       [n(node.pickC), 'cherry-pick', 'same'],
+      [n(node.pickF), 'cherry-pick', 'same'],
       [n(node.pickE), 'cherry-pick', 'differs'],
       // Compared against the commit found by subject, which is empty.
       [n(node.pickB), 'cherry-pick', 'differs'],
@@ -229,6 +243,8 @@ describe('git node v8 list-patches', () => {
       ['└─', 'branch-merge', v8.mergeD.slice(0, 12), '-', '-'],
       [node.pickC.slice(0, 11), 'cherry-pick', v8.fixC.slice(0, 12), '1.4.0',
         '1.3.1'],
+      [node.pickF.slice(0, 11), 'cherry-pick', v8.fixF.slice(0, 12), '1.3.2',
+        '1.3.1'],
       [node.pickE.slice(0, 11), 'cherry-pick', v8.fixE.slice(0, 12), '-', '-'],
       [node.pickB.slice(0, 11), 'cherry-pick', 'f'.repeat(12), '1.3.0', '-'],
       [node.pickX.slice(0, 11), 'cherry-pick', 'e'.repeat(12), '-', '-'],
@@ -236,7 +252,7 @@ describe('git node v8 list-patches', () => {
     ]);
     // Cherry-picks show the original V8 subject.
     const subjects = ['subject', 'deps: patch V8 to 1.1.2', '[M11] Fix A',
-      '[M11] Fix D', 'Fix C', 'Fix E', 'Fix B', 'Fix X',
+      '[M11] Fix D', 'Fix C', 'Fix F', 'Fix E', 'Fix B', 'Fix X',
       'deps: fix V8 build on some platform'];
     assert.deepStrictEqual(
       table.map((line, i) => line.endsWith(`  ${subjects[i]}`)),

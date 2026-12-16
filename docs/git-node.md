@@ -485,8 +485,10 @@ every row shows the subject of the Node.js commit.
     written for Node.
 - `released_in` is the earliest V8 version tag containing the upstream commit
   on V8 main.
-- `backported_to` lists each release line older than `released_in`, from
-  Node's current line onward, that the fix was merged back to. The table
+- `backported_to` lists each release line that branched from V8 main before
+  the fix landed, from Node's current line onward, that the fix was merged
+  back to. This can include the line of `released_in`, since V8 main keeps
+  that line's version for a while after the line branches. The table
   shows the first version on each line with the fix. `--tsv` shows
   `<line>:<sha>@<first version with it>`. Each line is searched up to its
   `<line>-lkgr` branch.
