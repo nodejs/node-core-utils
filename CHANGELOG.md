@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.9.2](https://github.com/nodejs/node-core-utils/compare/v7.9.1...v7.9.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **git-node:** `--markdown` is not a valid changelog-maker flag ([#1277](https://github.com/nodejs/node-core-utils/issues/1277)) ([ee7498c](https://github.com/nodejs/node-core-utils/commit/ee7498ca701e0dc03b2b73fab4b2a1666ddd397b))
+
 ## [7.9.1](https://github.com/nodejs/node-core-utils/compare/v7.9.0...v7.9.1) (2026-12-16)
 
 
