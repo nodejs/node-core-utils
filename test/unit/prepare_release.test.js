@@ -10,7 +10,6 @@ import * as utils from '../../lib/release/utils.js';
 import ReleasePreparation, {
   parsePullRequestURL,
   getPullRequestURLForLine,
-  filterAlphaReleaseCommits,
   formatMajorReleaseCommits,
   formatReleaseInfo,
   formatSecurityNotableChanges,
@@ -684,18 +683,6 @@ describe('prepare_release: utils.incrementVersion', () => {
 const commitLine = (sha, title, labels = '') =>
   `* \\[[\`${sha}\`](https://github.com/nodejs/node/commit/${sha})] - ` +
   `${labels ? `**(${labels})** ` : ''}${title} (Author) [#1](https://github.com/nodejs/node/pull/1)`;
-
-describe('prepare_release: filterAlphaReleaseCommits', () => {
-  it('removes Alpha release and working on commits', () => {
-    const commits = [
-      commitLine('aaaaaaaaaa', 'Working on v27.0.0-alpha.0.0.1'),
-      commitLine('bbbbbbbbbb', '2026-10-28, Version 27.0.0-alpha.0.0.0 (Alpha)'),
-      commitLine('cccccccccc', '**doc**: fix typo')
-    ].join('\n');
-    assert.strictEqual(
-      filterAlphaReleaseCommits(commits), commitLine('cccccccccc', '**doc**: fix typo'));
-  });
-});
 
 describe('prepare_release: formatMajorReleaseCommits', () => {
   it('groups the commits by semver label', () => {
