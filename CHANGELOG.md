@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.10.0](https://github.com/nodejs/node-core-utils/compare/v7.9.2...v7.10.0) (2026-12-21)
+
+
+### Features
+
+* **ncu-ci:** link failed PRs to GitHub in reports ([#1249](https://github.com/nodejs/node-core-utils/issues/1249)) ([eba25e5](https://github.com/nodejs/node-core-utils/commit/eba25e5c493bd0870bb64084f2f883f9a1816a09))
+
 ## [7.9.2](https://github.com/nodejs/node-core-utils/compare/v7.9.1...v7.9.2) (2026-12-17)
 
 
