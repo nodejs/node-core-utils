@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-import ReleasePromotion from '../../lib/promote_release.js';
+import ReleasePromotion, { parseWorktreeList } from '../../lib/promote_release.js';
 import { updateNodeVersionForNextRelease } from '../../lib/release/utils.js';
 
 const today = new Date().toISOString().slice(0, 10);
@@ -198,5 +198,318 @@ describe('promote_release: cherryPickReleaseCommit', { concurrency: false }, () 
       git('show', '--format=', '--name-only', 'HEAD'), 'CHANGELOG.md\nsrc/node_version.h');
     assert.strictEqual(
       fs.readFileSync('src/node_version.h', 'utf8'), nodeVersionH(28, 0, [0, 0, 0]));
+  });
+});
+
+describe('promote_release: parseWorktreeList', () => {
+  it('parses standard, bare, detached, locked, and prunable entries', () => {
+    const output = [
+      'worktree /repo/bare.git',
+      'bare',
+      '',
+      'worktree /repo/my main worktree',
+      'HEAD 1111111111111111111111111111111111111111',
+      'branch refs/heads/main',
+      'locked reason here',
+      '',
+      'worktree /repo/detached',
+      'HEAD 2222222222222222222222222222222222222222',
+      'detached',
+      '',
+      'worktree /repo/gone',
+      'HEAD 3333333333333333333333333333333333333333',
+      'branch refs/heads/old',
+      'prunable gitdir file points to non-existent location',
+      ''
+    ].join('\r\n');
+
+    assert.deepStrictEqual(parseWorktreeList(output), [
+      { path: '/repo/bare.git', bare: true },
+      { path: '/repo/my main worktree', branch: 'refs/heads/main', locked: true },
+      { path: '/repo/detached', detached: true },
+      { path: '/repo/gone', branch: 'refs/heads/old', prunable: true }
+    ]);
+  });
+});
+
+function gitIn(cwd, ...args) {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe']
+  }).trim();
+}
+
+function worktreeRepository(t, releaseTitle) {
+  const previous = process.cwd();
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ncu-promote-worktree-'));
+  const mainDir = path.join(root, 'node-main');
+  const releaseDir = path.join(root, 'node-v27.x');
+
+  t.after(() => {
+    process.chdir(previous);
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  fs.mkdirSync(mainDir);
+  gitIn(mainDir, 'init', '-b', 'main');
+  gitIn(mainDir, 'config', 'user.name', 'Test User');
+  gitIn(mainDir, 'config', 'user.email', 'test@example.com');
+  gitIn(mainDir, 'config', 'commit.gpgsign', 'false');
+  gitIn(mainDir, 'config', 'core.autocrlf', 'false');
+  gitIn(mainDir, 'config', 'core.hooksPath', path.join(root, 'no-hooks'));
+  fs.mkdirSync(path.join(mainDir, 'src'));
+  fs.writeFileSync(path.join(mainDir, 'src', 'node_version.h'), nodeVersionH(27, 0, [0, 0, 0]));
+  fs.writeFileSync(path.join(mainDir, 'CHANGELOG.md'), '# Changelog\n');
+  gitIn(mainDir, 'add', '.');
+  gitIn(mainDir, 'commit', '-m', 'Initial commit');
+
+  gitIn(mainDir, 'worktree', 'add', '-b', 'v27.x', releaseDir, 'main');
+  fs.writeFileSync(path.join(releaseDir, 'src', 'node_version.h'), nodeVersionH(27, 1));
+  fs.writeFileSync(path.join(releaseDir, 'CHANGELOG.md'), `# Changelog\n\n${releaseTitle}\n`);
+  gitIn(releaseDir, 'commit', '-am', releaseTitle);
+  const releaseCommitSha = gitIn(releaseDir, 'rev-parse', 'HEAD');
+
+  return {
+    root,
+    mainDir: fs.realpathSync.native(mainDir),
+    releaseDir: fs.realpathSync.native(releaseDir),
+    releaseCommitSha
+  };
+}
+
+describe('promote_release: worktree support', { concurrency: false }, () => {
+  it('switches to default branch worktree during promote and restores cwd', async(t) => {
+    const title = `${today}, Version 27.0.0 (Current)`;
+    const { mainDir, releaseDir, releaseCommitSha } = worktreeRepository(t, title);
+    process.chdir(releaseDir);
+
+    const prompts = [];
+    let resetDir = null;
+    const { release } = releasePromotion();
+    release.defaultBranch = 'main';
+    release.dir = releaseDir;
+    release.config = { upstream: 'upstream' };
+    release.cli.ok = () => {};
+    release.cli.prompt = async(question) => {
+      prompts.push(question);
+      return true;
+    };
+    release.tryResetBranch = async() => {
+      resetDir = fs.realpathSync.native(process.cwd());
+    };
+    release.pushToRemote = async() => {};
+    release.promoteAndSignRelease = async() => {};
+
+    await release.promote([{
+      releaseCommitSha,
+      version: '27.0.0',
+      versionComponents: { major: 27, minor: 0, patch: 0 },
+      workingOnNewReleaseCommit: releaseCommitSha,
+      tipOfStagingBranch: releaseCommitSha,
+      date: today,
+      isAlpha: false,
+      isLTS: false,
+      releaseTitle: `${title}, @tester`
+    }]);
+
+    assert.strictEqual(resetDir, mainDir);
+    assert.strictEqual(fs.realpathSync.native(process.cwd()), releaseDir);
+    assert.strictEqual(release.dir, releaseDir);
+    assert.ok(prompts.some((q) => q.includes('already checked out in worktree')));
+    assert.strictEqual(gitIn(mainDir, 'log', '-1', '--format=%s'), title);
+    assert.strictEqual(
+      fs.readFileSync(path.join(mainDir, 'src', 'node_version.h'), 'utf8'),
+      nodeVersionH(27, 0, [0, 0, 0])
+    );
+  });
+
+  it('aborts without switching when user declines switching worktrees', async(t) => {
+    const title = `${today}, Version 27.0.0 (Current)`;
+    const { mainDir, releaseDir } = worktreeRepository(t, title);
+    process.chdir(releaseDir);
+
+    const { release } = releasePromotion();
+    release.defaultBranch = 'main';
+    release.dir = releaseDir;
+    release.cli.prompt = async() => false;
+    release.tryResetBranch = async() => {
+      assert.fail('tryResetBranch should not be called');
+    };
+
+    await assert.rejects(release.checkoutDefaultBranch(), /Aborted/);
+    assert.strictEqual(fs.realpathSync.native(process.cwd()), releaseDir);
+    assert.strictEqual(gitIn(mainDir, 'log', '-1', '--format=%s'), 'Initial commit');
+  });
+
+  it('aborts when target worktree has uncommitted changes and user declines stashing', async(t) => {
+    const title = `${today}, Version 27.0.0 (Current)`;
+    const { mainDir, releaseDir } = worktreeRepository(t, title);
+    fs.writeFileSync(path.join(mainDir, 'wip.txt'), 'in progress\n');
+    process.chdir(releaseDir);
+
+    const prompts = [];
+    const { release } = releasePromotion();
+    release.defaultBranch = 'main';
+    release.dir = releaseDir;
+    release.cli.prompt = async(question, opts) => {
+      prompts.push({ question, opts });
+      return prompts.length === 1;
+    };
+    release.tryResetBranch = async() => {
+      assert.fail('tryResetBranch should not be called');
+    };
+
+    await assert.rejects(release.checkoutDefaultBranch(), /Aborted/);
+    assert.strictEqual(prompts.length, 2);
+    assert.strictEqual(prompts[1].opts?.defaultAnswer, false);
+    assert.strictEqual(fs.realpathSync.native(process.cwd()), releaseDir);
+    assert.strictEqual(fs.readFileSync(path.join(mainDir, 'wip.txt'), 'utf8'), 'in progress\n');
+  });
+
+  it('stashes and restores dirty target worktree changes even on failure', async(t) => {
+    const title = `${today}, Version 27.0.0 (Current)`;
+    const { mainDir, releaseDir, releaseCommitSha } = worktreeRepository(t, title);
+    fs.writeFileSync(path.join(mainDir, 'wip.txt'), 'untracked work\n');
+    process.chdir(releaseDir);
+
+    const { release } = releasePromotion();
+    release.defaultBranch = 'main';
+    release.dir = releaseDir;
+    release.config = { upstream: 'upstream' };
+    release.cli.prompt = async() => true;
+    release.tryResetBranch = async() => {
+      assert.strictEqual(fs.existsSync(path.join(mainDir, 'wip.txt')), false);
+    };
+    release.pushToRemote = async() => {
+      throw new Error('push aborted');
+    };
+
+    await assert.rejects(release.promote([{
+      releaseCommitSha,
+      version: '27.0.0',
+      versionComponents: { major: 27, minor: 0, patch: 0 },
+      workingOnNewReleaseCommit: releaseCommitSha,
+      tipOfStagingBranch: releaseCommitSha,
+      date: today,
+      isAlpha: false,
+      isLTS: false,
+      releaseTitle: `${title}, @tester`
+    }]), /push aborted/);
+
+    assert.strictEqual(fs.realpathSync.native(process.cwd()), releaseDir);
+    assert.strictEqual(release.dir, releaseDir);
+    assert.strictEqual(fs.readFileSync(path.join(mainDir, 'wip.txt'), 'utf8'), 'untracked work\n');
+    assert.strictEqual(gitIn(mainDir, 'log', '-1', '--format=%s'), title);
+  });
+
+  it('stashes and pops target worktree changes even with a pre-existing stash', async(t) => {
+    const title = `${today}, Version 27.0.0 (Current)`;
+    const { mainDir, releaseDir, releaseCommitSha } = worktreeRepository(t, title);
+
+    // Simulate wrapStash() having already stashed changes in the starting worktree.
+    fs.writeFileSync(path.join(releaseDir, 'starting-wip.txt'), 'starting work\n');
+    gitIn(releaseDir, 'stash', '--include-untracked');
+    const preExistingStashSha = gitIn(releaseDir, 'stash', 'list', '-1', '--format=%H');
+    assert.ok(preExistingStashSha);
+
+    fs.writeFileSync(path.join(mainDir, 'main-wip.txt'), 'main work\n');
+    process.chdir(releaseDir);
+
+    const { release } = releasePromotion();
+    release.defaultBranch = 'main';
+    release.dir = releaseDir;
+    release.config = { upstream: 'upstream' };
+    release.cli.ok = () => {};
+    release.cli.prompt = async() => true;
+    release.tryResetBranch = async() => {
+      assert.strictEqual(fs.existsSync(path.join(mainDir, 'main-wip.txt')), false);
+    };
+    release.pushToRemote = async() => {};
+    release.promoteAndSignRelease = async() => {};
+
+    await release.promote([{
+      releaseCommitSha,
+      version: '27.0.0',
+      versionComponents: { major: 27, minor: 0, patch: 0 },
+      workingOnNewReleaseCommit: releaseCommitSha,
+      tipOfStagingBranch: releaseCommitSha,
+      date: today,
+      isAlpha: false,
+      isLTS: false,
+      releaseTitle: `${title}, @tester`
+    }]);
+
+    assert.strictEqual(fs.realpathSync.native(process.cwd()), releaseDir);
+    assert.strictEqual(fs.readFileSync(path.join(mainDir, 'main-wip.txt'), 'utf8'), 'main work\n');
+    assert.strictEqual(
+      gitIn(releaseDir, 'stash', 'list', '-1', '--format=%H'),
+      preExistingStashSha
+    );
+    assert.strictEqual(gitIn(mainDir, 'log', '-1', '--format=%s'), title);
+  });
+
+  it('uses normal git checkout when default branch is not in another worktree', async(t) => {
+    const title = `${today}, Version 27.0.0 (Current)`;
+    const { mainDir } = worktreeRepository(t, title);
+    // Detach mainDir and switch to another branch so main is free to check out directly.
+    gitIn(mainDir, 'checkout', '-b', 'scratch');
+    process.chdir(mainDir);
+
+    let prompted = false;
+    const { release } = releasePromotion();
+    release.defaultBranch = 'main';
+    release.dir = mainDir;
+    release.cli.prompt = async() => {
+      prompted = true;
+      return true;
+    };
+    release.tryResetBranch = async() => {};
+
+    const branch = await release.checkoutDefaultBranch();
+    assert.strictEqual(branch, 'main');
+    assert.strictEqual(prompted, false);
+    assert.strictEqual(gitIn(mainDir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+  });
+
+  it('does not prompt when already in the default branch worktree', async(t) => {
+    const title = `${today}, Version 27.0.0 (Current)`;
+    const { mainDir } = worktreeRepository(t, title);
+    process.chdir(mainDir);
+
+    let prompted = false;
+    const { release } = releasePromotion();
+    release.defaultBranch = 'main';
+    release.dir = mainDir;
+    release.cli.prompt = async() => {
+      prompted = true;
+      return true;
+    };
+    release.tryResetBranch = async() => {};
+
+    const branch = await release.checkoutDefaultBranch();
+    assert.strictEqual(branch, 'main');
+    assert.strictEqual(prompted, false);
+  });
+
+  it('resolves gitDir and cherryPickInProgress inside a linked worktree', (t) => {
+    const title = `${today}, Version 27.0.0 (Current)`;
+    const { releaseDir } = worktreeRepository(t, title);
+    process.chdir(releaseDir);
+
+    const { release } = releasePromotion();
+    release.dir = releaseDir;
+
+    const expectedGitDir = fs.realpathSync.native(
+      path.resolve(releaseDir, gitIn(releaseDir, 'rev-parse', '--git-dir'))
+    );
+    assert.strictEqual(fs.realpathSync.native(release.gitDir), expectedGitDir);
+    assert.strictEqual(release.cherryPickInProgress(), false);
+
+    const cpHead = path.join(expectedGitDir, 'CHERRY_PICK_HEAD');
+    fs.writeFileSync(cpHead, `${gitIn(releaseDir, 'rev-parse', 'HEAD')}\n`);
+    assert.strictEqual(release.cherryPickInProgress(), true);
+    fs.rmSync(cpHead);
+    assert.strictEqual(release.cherryPickInProgress(), false);
   });
 });
