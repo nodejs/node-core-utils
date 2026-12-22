@@ -1,6 +1,10 @@
-query PRs($owner: String!, $repo: String!, $labels: [String!]) {
+query PRs($owner: String!, $repo: String!, $labels: [String!], $after: String) {
   repository(owner: $owner, name: $repo) {
-    pullRequests(states: [OPEN], first: 20, labels: $labels) {
+    pullRequests(states: [OPEN], first: 100, after: $after, labels: $labels) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       nodes {
         title,
         url,
