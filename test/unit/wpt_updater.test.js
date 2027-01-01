@@ -144,6 +144,52 @@ describe('WPTUpdater', function() {
       }, { ignore: ['startSpinner', 'separator', 'log', 'updateSpinner'] });
   });
 
+  for (const [name, object] of [
+    ['missing directory', null],
+    ['file instead of a directory', {}]
+  ]) {
+    it(`rejects a ${name} at a pinned commit without changing local assets`, async() => {
+      const tempDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'ncu-wpt-'));
+      try {
+        const fixtures = nodePath.join(tempDir, 'test', 'fixtures', 'wpt');
+        const suite = nodePath.join(fixtures, 'url');
+        fs.mkdirSync(suite, { recursive: true });
+        const assetPath = nodePath.join(suite, 'existing.js');
+        const versionsPath = nodePath.join(fixtures, 'versions.json');
+        const versions = JSON.stringify({ url: { commit: 'oldcommit', path: 'url' } });
+        fs.writeFileSync(assetPath, 'existing asset');
+        fs.writeFileSync(versionsPath, versions);
+
+        const cli = new TestCLI();
+        const request = {
+          gql: sinon.stub().resolves({ repository: { object } }),
+          buffer: sinon.stub()
+        };
+        const updater = new WPTUpdater('url', cli, request, tempDir, 'testcommit');
+
+        await assert.rejects(updater.update(), {
+          message: 'Cannot find directory "url" at commit "testcommit"'
+        });
+
+        assert.strictEqual(fs.readFileSync(assetPath, 'utf8'), 'existing asset');
+        assert.strictEqual(fs.readFileSync(versionsPath, 'utf8'), versions);
+        assert.strictEqual(request.buffer.callCount, 0);
+        cli.assertCalledWith({
+          stopSpinner: [
+            ['Last update in upstream is testcommit'],
+            [
+              'Cannot find directory "url" at commit "testcommit". ' +
+                'Please check the path and commit.',
+              'failed'
+            ]
+          ]
+        }, { ignore: ['startSpinner', 'separator', 'log', 'updateSpinner'] });
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
+  }
+
   it('updates versions.json without rewriting README.md', async() => {
     cli.clearCalls();
     const tempDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), 'ncu-wpt-'));
