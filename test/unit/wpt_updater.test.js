@@ -128,7 +128,7 @@ describe('WPTUpdater', function() {
     let thrown;
     try {
       await wptUpdater.update();
-    } catch (e) {
+    } catch(e) {
       thrown = e;
     }
 

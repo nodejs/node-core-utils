@@ -66,7 +66,7 @@ export async function writeMetadataJsonResult(metadataPromise) {
     const { json } = await metadataPromise;
     await writeStdout(`${JSON.stringify(json, null, 2)}\n`);
     process.exitCode = json.exitCode;
-  } catch (error) {
+  } catch(error) {
     reportError(error);
     process.exitCode = 1;
   }

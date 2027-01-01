@@ -625,7 +625,7 @@ async function checkJenkins(command) {
     } else {
       console.log(await getPRWorkload(request));
     }
-  } catch (err) {
+  } catch(err) {
     const action = command === 'available'
       ? 'check Jenkins availability'
       : 'read the PR CI workload';

@@ -8,7 +8,7 @@ export default async function assertThrowsAsync(fn, regExp) {
   let throwFn = () => {};
   try {
     await fn();
-  } catch (e) {
+  } catch(e) {
     throwFn = () => { throw e; };
   } finally {
     assert.throws(throwFn, regExp);

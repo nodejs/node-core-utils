@@ -1,10 +1,10 @@
 import pluginJs from '@eslint/js';
-import neostandard, { plugins } from 'neostandard';
+import { neostandard, plugins } from 'neostandard';
 import importPlugin from 'eslint-plugin-import';
 
 export default [
   pluginJs.configs.recommended,
-  ...neostandard({ semi: true }),
+  ...neostandard({ semi: true, noJsx: true }),
   plugins.n.configs['flat/recommended'],
   plugins.promise.configs['flat/recommended'],
   importPlugin.flatConfigs.recommended,
