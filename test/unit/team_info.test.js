@@ -70,7 +70,7 @@ describe('TeamInfo', function() {
     let thrown = null;
     try {
       await TeamInfo.syncFile(cli, request, getPath('README', 'README.md'));
-    } catch (err) {
+    } catch(err) {
       thrown = err;
     }
 

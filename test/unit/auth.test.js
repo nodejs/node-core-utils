@@ -175,7 +175,7 @@ function runAuthScript(
         if (newEnv.XDG_CONFIG_HOME) {
           fs.rmSync(newEnv.XDG_CONFIG_HOME, { recursive: true, force: true });
         }
-      } catch (err) {
+      } catch(err) {
         reject(err);
       }
       resolve();
@@ -194,7 +194,7 @@ function runAuthScript(
 
           onLine(line);
         }
-      } catch (err) {
+      } catch(err) {
         proc.kill();
         reject(err);
       }
